@@ -34,6 +34,26 @@ Javobni qisqa, tushunarli va tartibli qilib qaytar. Yulduzcha (*) yoki pastki ch
 """
 
 
+async def generate(contents, timeout):
+    last = None
+    for attempt in range(4):
+        try:
+            return await asyncio.wait_for(
+                gemini_client.aio.models.generate_content(
+                    model="gemini-3.8-flash", contents=contents
+                ),
+                timeout=timeout,
+            )
+        except Exception as e:
+            last = e
+            if "503" in str(e) or "UNAVAILABLE" in str(e) or "429" in str(e):
+                logging.warning("Gemini busy (attempt %d): %s", attempt + 1, e)
+                await asyncio.sleep(2 * (attempt + 1))
+                continue
+            raise
+    raise last
+
+
 async def send_formatted_reply(msg: Message, text: str):
     cleaned = (text or "").strip()
     if not cleaned:
@@ -63,10 +83,7 @@ async def voice_handler(message: Message):
 
         uploaded_audio = await gemini_client.aio.files.upload(file=file_path)
 
-        response = await asyncio.wait_for(gemini_client.aio.models.generate_content(
-            model="gemini-3.8-flash",
-            contents=[SYSTEM_PROMPT, uploaded_audio]
-        ), timeout=90)
+        response = await generate([SYSTEM_PROMPT, uploaded_audio], 90)
 
         await gemini_client.aio.files.delete(name=uploaded_audio.name)
 
@@ -84,10 +101,7 @@ async def voice_handler(message: Message):
 async def text_handler(message: Message):
     wait_msg = await message.answer("⏳ Tahlil qilinmoqda...")
     try:
-        response = await asyncio.wait_for(gemini_client.aio.models.generate_content(
-            model="gemini-3.8-flash",
-            contents=f"{SYSTEM_PROMPT}\n\nFoydalanuvchi matni:\n{message.text}"
-        ), timeout=60)
+        response = await generate(f"{SYSTEM_PROMPT}\n\nFoydalanuvchi matni:\n{message.text}", 60)
         await send_formatted_reply(wait_msg, response.text)
     except Exception as e:
         logging.exception("Handler failed")
