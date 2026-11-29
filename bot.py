@@ -61,14 +61,14 @@ async def voice_handler(message: Message):
         file = await bot.get_file(message.voice.file_id)
         await bot.download_file(file.file_path, file_path)
 
-        uploaded_audio = gemini_client.files.upload(file=file_path)
+        uploaded_audio = await gemini_client.aio.files.upload(file=file_path)
 
-        response = gemini_client.models.generate_content(
+        response = await asyncio.wait_for(gemini_client.aio.models.generate_content(
             model="gemini-3.8-flash",
             contents=[SYSTEM_PROMPT, uploaded_audio]
-        )
+        ), timeout=90)
 
-        gemini_client.files.delete(name=uploaded_audio.name)
+        await gemini_client.aio.files.delete(name=uploaded_audio.name)
 
         await send_formatted_reply(wait_msg, response.text)
 
@@ -84,10 +84,10 @@ async def voice_handler(message: Message):
 async def text_handler(message: Message):
     wait_msg = await message.answer("⏳ Tahlil qilinmoqda...")
     try:
-        response = gemini_client.models.generate_content(
+        response = await asyncio.wait_for(gemini_client.aio.models.generate_content(
             model="gemini-3.8-flash",
             contents=f"{SYSTEM_PROMPT}\n\nFoydalanuvchi matni:\n{message.text}"
-        )
+        ), timeout=60)
         await send_formatted_reply(wait_msg, response.text)
     except Exception as e:
         logging.exception("Handler failed")
