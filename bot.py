@@ -1,5 +1,6 @@
 import os
 import asyncio
+import logging
 from aiohttp import web
 from dotenv import load_dotenv
 from aiogram import Bot, Dispatcher, F
@@ -8,6 +9,7 @@ from aiogram.filters import CommandStart
 from google import genai
 
 load_dotenv()
+logging.basicConfig(level=logging.INFO)
 
 BOT_TOKEN = os.getenv("BOT_TOKEN")
 GEMINI_API_KEY = os.getenv("GEMINI_API_KEY")
@@ -71,6 +73,7 @@ async def voice_handler(message: Message):
         await send_formatted_reply(wait_msg, response.text)
 
     except Exception as e:
+        logging.exception("Handler failed")
         await send_formatted_reply(wait_msg, f"Xatolik yuz berdi: {e}")
     finally:
         if os.path.exists(file_path):
@@ -87,6 +90,7 @@ async def text_handler(message: Message):
         )
         await send_formatted_reply(wait_msg, response.text)
     except Exception as e:
+        logging.exception("Handler failed")
         await send_formatted_reply(wait_msg, f"Xatolik yuz berdi: {e}")
 
 
